@@ -23,8 +23,8 @@ from PySide6.QtWidgets import (
 )
 
 from pdf_drawing_editor.fonts import (
-    DEFAULT_FONT_NAME,
     available_font_names,
+    default_font_name,
     resolve_font_file,
     validate_text_supported_by_font,
 )
@@ -43,7 +43,7 @@ class TextInputDialog(QDialog):
         self.text_edit = QLineEdit()
         self.font_combo = QComboBox()
         self.font_combo.addItems(available_font_names())
-        self.font_combo.setCurrentText(DEFAULT_FONT_NAME)
+        self.font_combo.setCurrentText(default_font_name())
         self.font_size_spin = QSpinBox()
         self.font_size_spin.setRange(6, 72)
         self.font_size_spin.setValue(12)
@@ -118,6 +118,14 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
 
+        edit_menu = self.menuBar().addMenu("编辑")
+
+        self.undo_action = QAction("撤销", self)
+        self.undo_action.setShortcut(QKeySequence.StandardKey.Undo)
+        self.undo_action.triggered.connect(self._undo_last_edit)
+        self.undo_action.setEnabled(False)
+        edit_menu.addAction(self.undo_action)
+
     def _build_toolbar(self) -> None:
         toolbar = QToolBar("工具")
         self.addToolBar(toolbar)
@@ -191,6 +199,13 @@ class MainWindow(QMainWindow):
             self.select_action,
         ):
             action.setEnabled(enabled)
+        self._update_undo_enabled()
+
+    def _update_undo_enabled(self) -> None:
+        if not self._service.is_open:
+            self.undo_action.setEnabled(False)
+            return
+        self.undo_action.setEnabled(self._service.can_undo(self._current_page))
 
     def _set_tool(self, mode: ToolMode) -> None:
         self.white_rect_action.setChecked(mode == ToolMode.WHITE_RECT)
@@ -306,6 +321,7 @@ class MainWindow(QMainWindow):
                 (display_rect, text_ann.text, text_ann.font_size, text_ann.font_name)
             )
         self._canvas.set_overlays(white_overlays, text_overlays)
+        self._update_undo_enabled()
 
         total = self._service.page_count
         rotation = self._service.page_rotation(self._current_page)
@@ -353,3 +369,12 @@ class MainWindow(QMainWindow):
             )
             self._refresh_page()
             self._status.showMessage("已添加文字", 3000)
+
+    def _undo_last_edit(self) -> None:
+        if not self._service.is_open:
+            return
+        if not self._service.undo_last_edit(self._current_page):
+            self._status.showMessage("当前页没有可撤销的操作", 3000)
+            return
+        self._refresh_page()
+        self._status.showMessage("已撤销上一步操作", 3000)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PySide6.QtGui import QFont, QFontMetrics, QImage, QMouseEvent, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from pdf_drawing_editor.models import PdfRect, ToolMode
@@ -90,23 +90,21 @@ class PdfCanvas(QWidget):
             )
 
         for rect, text, font_size, font_name in self._text_items:
+            left = int(rect.x0) + x
+            top = int(rect.y0) + y
             painter.fillRect(
-                int(rect.x0) + x,
-                int(rect.y0) + y,
+                left,
+                top,
                 int(rect.width),
                 int(rect.height),
                 Qt.GlobalColor.white,
             )
-            font = painter.font()
-            font.setFamily(font_name)
-            font.setPointSizeF(font_size * self._zoom / 1.5)
+            font = QFont(font_name)
+            font.setPixelSize(max(1, int(font_size * self._zoom)))
             painter.setFont(font)
             painter.setPen(Qt.GlobalColor.black)
-            painter.drawText(
-                int(rect.x0) + x + 2,
-                int(rect.y0) + y + int(font_size * self._zoom / 1.5),
-                text,
-            )
+            metrics = QFontMetrics(font)
+            painter.drawText(left + 2, top + metrics.ascent(), text)
 
         if self._selecting and self._tool_mode != ToolMode.SELECT:
             rect = self._selection_rect().translated(x, y)

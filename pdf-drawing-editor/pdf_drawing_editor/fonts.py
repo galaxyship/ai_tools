@@ -27,8 +27,21 @@ FONT_OPTIONS: tuple[FontOption, ...] = (
 DEFAULT_FONT_NAME = "宋体"
 
 
+def _font_exists(font: FontOption) -> bool:
+    return any(path.exists() for path in font.paths)
+
+
 def available_font_names() -> list[str]:
-    return [font.name for font in FONT_OPTIONS]
+    return [font.name for font in FONT_OPTIONS if _font_exists(font)]
+
+
+def default_font_name() -> str:
+    available = available_font_names()
+    if DEFAULT_FONT_NAME in available:
+        return DEFAULT_FONT_NAME
+    if available:
+        return available[0]
+    return DEFAULT_FONT_NAME
 
 
 def resolve_font_file(font_name: str) -> Path:

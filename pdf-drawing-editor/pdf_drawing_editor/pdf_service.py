@@ -83,9 +83,8 @@ class PdfDocumentService:
             )
 
     def add_white_rect(self, page_index: int, rect: PdfRect) -> None:
-        self.get_page_edits(page_index).white_rects.append(
-            WhiteRectAnnotation(rect=rect.normalized())
-        )
+        annotation = WhiteRectAnnotation(rect=rect.normalized())
+        self.get_page_edits(page_index).record_white(annotation)
 
     def add_text(
         self,
@@ -96,14 +95,19 @@ class PdfDocumentService:
         font_name: str = DEFAULT_FONT_NAME,
     ) -> None:
         validate_text_supported_by_font(font_name, text)
-        self.get_page_edits(page_index).texts.append(
-            TextAnnotation(
-                rect=rect.normalized(),
-                text=text,
-                font_size=font_size,
-                font_name=font_name,
-            )
+        annotation = TextAnnotation(
+            rect=rect.normalized(),
+            text=text,
+            font_size=font_size,
+            font_name=font_name,
         )
+        self.get_page_edits(page_index).record_text(annotation)
+
+    def can_undo(self, page_index: int) -> bool:
+        return self.get_page_edits(page_index).has_undo()
+
+    def undo_last_edit(self, page_index: int) -> bool:
+        return self.get_page_edits(page_index).undo_last()
 
     def native_page_size(self, page_index: int) -> tuple[float, float]:
         page = self._require_page(page_index)
